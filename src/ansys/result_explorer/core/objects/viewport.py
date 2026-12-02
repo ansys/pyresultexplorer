@@ -886,6 +886,24 @@ class ThreeDViewportSettings(ViewportSettings):
         return self._setting_options.get("leftClickMode", [])
 
     @property
+    def highlighted_annotation_id(self) -> StrSetting | None:
+        """ID of the highlighted annotation, or None if unset.
+
+        Assign ``None`` to clear the viewport's highlight.
+        """
+        value = _value_or_none(self._pb_obj, "highlightedAnnotationId", str)
+        return _wrap_setting_value(value, self._options_for("highlightedAnnotationId"))
+
+    @highlighted_annotation_id.setter
+    def highlighted_annotation_id(self, value: str | None) -> None:
+        self._set_setting("highlightedAnnotationId", value)
+
+    def _set_setting(self, key: str, value: object) -> None:
+        """Set a setting, or clear it when None, and apply."""
+        self._pb_obj[key] = _unwrap_setting_value(value)
+        self._apply()
+
+    @property
     def annotations(self) -> list[Annotation]:
         """Annotation definitions stored in this viewport, read-only.
 
@@ -1131,11 +1149,6 @@ class PlotViewportSettings(ThreeDViewportSettings):
         self._set_setting(
             "hotSpotsThresholdRange", {k: v for k, v in bounds.items() if v is not None}
         )
-
-    def _set_setting(self, key: str, value: object) -> None:
-        """Set a setting, or clear it when None, and apply."""
-        self._pb_obj[key] = _unwrap_setting_value(value)
-        self._apply()
 
     @classmethod
     def _from_pb(
@@ -1507,16 +1520,29 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
 
             def apply() -> None:
                 # Only the annotations, so other settings aren't overwritten
-                req = models.UpdateViewportRequest(
-                    viewport_id=self.id,
-                    settings=_dict_to_settings({"annotations": items}),
-                    wait=True,
-                )
-                self._pb = self._client._workspace_stub.UpdateViewport(req)
+                self._update_settings({"annotations": items})
 
             return items, apply
 
         return store
+
+    def _update_settings(self, settings: dict[str, Any]) -> None:
+        req = models.UpdateViewportRequest(
+            viewport_id=self.id, settings=_dict_to_settings(settings), wait=True
+        )
+        self._pb = self._client._workspace_stub.UpdateViewport(req)
+
+    def _highlight_annotation(self, annotation_id: str) -> None:
+        settings = _ACTIVE_BATCHES.get(self.id)
+        if isinstance(settings, ThreeDViewportSettings):
+            settings.highlighted_annotation_id = annotation_id
+        else:
+            self._update_settings({"highlightedAnnotationId": annotation_id})
+
+    def _zoom_to_annotation(self, annotation_id: str) -> None:
+        if self.id in _ACTIVE_BATCHES:
+            raise RuntimeError("Call zoom_to() outside viewport.update_settings().")
+        self._update_settings({"zoomToAnnotation": annotation_id})
 
     def _refresh(self) -> None:
         """Read the current viewport state; an update without changes reads it."""
@@ -1547,7 +1573,9 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         view = self._resolve_view()
         if view is None or view.type not in _THREE_D_VIEW_TYPES:
             raise TypeError("Annotations are only available on plot and mesh viewports.")
-        return ViewportAnnotations(self._annotation_store(), self._resolved_annotation)
+        return ViewportAnnotations(
+            self._annotation_store(), self._resolved_annotation, viewport=self
+        )
 
     @property
     def hot_spots(self) -> list[HotSpot]:
@@ -1568,7 +1596,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         if not isinstance(metadata, PlotViewportMetadata):
             raise TypeError("Hot spots are only available on plot viewports.")
         store = self._annotation_store()
-        return [HotSpot(resolved, store) for resolved in metadata.hot_spots]
+        return [HotSpot(resolved, store, viewport=self) for resolved in metadata.hot_spots]
 
     @property
     def size(self) -> float:

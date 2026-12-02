@@ -365,6 +365,57 @@ def _resolved_note_of(viewport: Viewport, annotation_id: str) -> str | None:
     return next((h.note for h in metadata.hot_spots if h.id == annotation_id), None)
 
 
+def test_annotation_highlight_and_zoom(rx, multiple_connections_solution, request):
+    sol = multiple_connections_solution
+    plot = sol.create_plot(
+        PlotDefinition(
+            result_type=ResultType.stress,
+            location="Nodal",
+            fields=[Field(name=ResultFieldName.equivalent_von_mises_stress)],
+            hot_spot_definition=HotSpotDefinition(num_hotspots=1),
+        )
+    )
+    workspace = rx.create_workspace("Annotation highlight and zoom")
+    request.addfinalizer(lambda: rx.delete_workspace(workspace))
+    viewport = workspace.assign_view(view=plot, wait=True)
+    annotation = viewport.annotations.add(AnnotationAnchor(position=(0.0, 0.0, 0.0)))
+
+    def camera_matrix(v: Viewport) -> list[float] | None:
+        settings = v.settings
+        assert isinstance(settings, PlotViewportSettings)
+        camera = settings.camera_position
+        return camera.matrix if camera else None
+
+    viewport = _wait_for_metadata(
+        rx, workspace.id, viewport.id, lambda v: bool(v.hot_spots) and camera_matrix(v) is not None
+    )
+    (hot_spot,) = viewport.hot_spots
+
+    with viewport.update_settings() as settings:
+        annotation.highlight()
+        assert settings.highlighted_annotation_id == annotation.id
+        with pytest.raises(RuntimeError, match="outside"):
+            hot_spot.zoom_to()
+    assert viewport.settings.highlighted_annotation_id == annotation.id
+
+    hot_spot.highlight()
+    assert viewport.settings.highlighted_annotation_id == hot_spot.id
+    viewport.settings.highlighted_annotation_id = None
+    assert viewport.settings.highlighted_annotation_id is None
+
+    before = camera_matrix(viewport)
+    assert before is not None
+    hot_spot.zoom_to()
+    viewport = _wait_for_metadata(
+        rx, workspace.id, viewport.id, lambda v: camera_matrix(v) not in (None, before)
+    )
+    after = camera_matrix(viewport)
+    assert after is not None
+    assert after != before
+    assert viewport.settings.highlighted_annotation_id is None
+    assert [a.id for a in viewport.settings.annotations] == [annotation.id]
+
+
 def test_hot_spots(rx, multiple_connections_solution):
     sol = multiple_connections_solution
     plot = sol.create_plot(

@@ -28,7 +28,10 @@ import uuid
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .viewport import Viewport
 
 HOT_SPOT_GROUP = "hotspots"
 _GRAPHICS_SOURCE = "graphics"
@@ -441,9 +444,12 @@ class _LiveAnnotation(_SceneResolution):
     proxies stay consistent with each other and with other setting edits.
     """
 
-    def __init__(self, annotation_id: str, store: AnnotationStore) -> None:
+    def __init__(
+        self, annotation_id: str, store: AnnotationStore, viewport: Viewport | None
+    ) -> None:
         self._id = annotation_id
         self._store = store
+        self._viewport = viewport
 
     def _current(self) -> Annotation:
         raise NotImplementedError
@@ -455,6 +461,23 @@ class _LiveAnnotation(_SceneResolution):
     def id(self) -> str:
         """Unique identifier."""
         return self._id
+
+    def _bound_viewport(self) -> Viewport:
+        if self._viewport is None:
+            raise RuntimeError("Get the annotation or hot spot from a viewport to act on it.")
+        return self._viewport
+
+    def highlight(self) -> None:
+        """Highlight this annotation, replacing the viewport's highlight."""
+        self._bound_viewport()._highlight_annotation(self.id)
+
+    def zoom_to(self) -> None:
+        """Zoom the viewport to this annotation.
+
+        The annotation must be displayed in the current scene for the
+        camera to move. Call this outside ``viewport.update_settings()``.
+        """
+        self._bound_viewport()._zoom_to_annotation(self.id)
 
     @property
     def set_ids(self) -> tuple[int, ...] | None:
@@ -560,10 +583,15 @@ class ViewportAnnotation(_LiveAnnotation):
     """
 
     def __init__(
-        self, annotation_id: str, store: AnnotationStore, resolve: AnnotationResolver
+        self,
+        annotation_id: str,
+        store: AnnotationStore,
+        resolve: AnnotationResolver,
+        *,
+        viewport: Viewport | None = None,
     ) -> None:
         """Bind an annotation ID to the viewport settings and metadata."""
-        super().__init__(annotation_id, store)
+        super().__init__(annotation_id, store, viewport)
         self._resolve = resolve
 
     def _resolution(self) -> dict[str, Any]:
@@ -612,9 +640,15 @@ class HotSpot(_LiveAnnotation):
     removes it.
     """
 
-    def __init__(self, resolved: ResolvedAnnotation, store: AnnotationStore) -> None:
+    def __init__(
+        self,
+        resolved: ResolvedAnnotation,
+        store: AnnotationStore,
+        *,
+        viewport: Viewport | None = None,
+    ) -> None:
         """Bind a resolved hot spot to the viewport settings."""
-        super().__init__(resolved.id, store)
+        super().__init__(resolved.id, store, viewport)
         self._resolved = resolved
 
     def _resolution(self) -> dict[str, Any]:
@@ -659,17 +693,26 @@ class ViewportAnnotations:
     ``viewport.hot_spots`` instead.
     """
 
-    def __init__(self, store: AnnotationStore, resolve: AnnotationResolver) -> None:
+    def __init__(
+        self,
+        store: AnnotationStore,
+        resolve: AnnotationResolver,
+        *,
+        viewport: Viewport | None = None,
+    ) -> None:
         """Bind to the viewport settings and metadata."""
         self._store = store
         self._resolve = resolve
+        self._viewport = viewport
 
     def _ids(self) -> list[str]:
         items, _ = self._store(False)
         return [d["id"] for d in items if d.get("source") != _GRAPHICS_SOURCE and "id" in d]
 
     def _wrap(self, annotation_id: str) -> ViewportAnnotation:
-        return ViewportAnnotation(annotation_id, self._store, self._resolve)
+        return ViewportAnnotation(
+            annotation_id, self._store, self._resolve, viewport=self._viewport
+        )
 
     def __len__(self) -> int:
         """Return the number of annotations."""
