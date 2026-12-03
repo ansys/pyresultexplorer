@@ -1395,9 +1395,8 @@ _SETTINGS_TYPES: dict[models.ViewType.ValueType, type[ViewportSettings]] = {
 
 _THREE_D_VIEW_TYPES = {models.ViewType.VIEW_TYPE_PLOT, models.ViewType.VIEW_TYPE_MESH}
 
-# Open ``update_settings()`` batches by viewport ID, so that annotations and
-# hot spots read from any ``Viewport`` object of the viewport join them.
-_ACTIVE_BATCHES: dict[str, ViewportSettings] = {}
+# Open batches are shared by viewport wrappers belonging to the same client.
+_ACTIVE_BATCHES: dict[tuple[Client, str], ViewportSettings] = {}
 
 # ---------------------------------------------------------------------------
 # Viewport entity
@@ -1485,6 +1484,10 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         settings._setting_options = _settings_to_dict(self._pb.setting_options)
         return settings
 
+    @property
+    def _batch_key(self) -> tuple[Client, str]:
+        return self._client, self.id
+
     @contextmanager
     def update_settings(self) -> Generator[TSettings, None, None]:
         """Batch settings updates in a single server call.
@@ -1492,16 +1495,25 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         The batch starts from the current viewport state. Edits made
         through ``annotations`` and ``hot_spots`` inside the block are part
         of the batch, including items read from another ``Viewport``
-        object of the same viewport.
+        object of the same viewport on this client.
+
+        Raises
+        ------
+        RuntimeError
+            If a batch is already active for this viewport on this client.
+
         """
+        key = self._batch_key
+        if key in _ACTIVE_BATCHES:
+            raise RuntimeError(f"A settings batch is already active for viewport {self.id!r}.")
         self._refresh()
         opts = self.settings
         opts._batch_mode = True
-        _ACTIVE_BATCHES[self.id] = opts
+        _ACTIVE_BATCHES[key] = opts
         try:
             yield opts
         finally:
-            _ACTIVE_BATCHES.pop(self.id, None)
+            _ACTIVE_BATCHES.pop(key)
             opts._batch_mode = False
             opts._apply()
 
@@ -1509,7 +1521,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         """Return the store giving the current annotation definitions."""
 
         def store(edit: bool) -> tuple[list[dict[str, Any]], Callable[[], None]]:
-            settings = _ACTIVE_BATCHES.get(self.id)
+            settings = _ACTIVE_BATCHES.get(self._batch_key)
             if isinstance(settings, ThreeDViewportSettings):
                 return settings._annotation_items(), settings._apply
             if edit:
@@ -1533,14 +1545,14 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         self._pb = self._client._workspace_stub.UpdateViewport(req)
 
     def _highlight_annotation(self, annotation_id: str) -> None:
-        settings = _ACTIVE_BATCHES.get(self.id)
+        settings = _ACTIVE_BATCHES.get(self._batch_key)
         if isinstance(settings, ThreeDViewportSettings):
             settings.highlighted_annotation_id = annotation_id
         else:
             self._update_settings({"highlightedAnnotationId": annotation_id})
 
     def _zoom_to_annotation(self, annotation_id: str) -> None:
-        if self.id in _ACTIVE_BATCHES:
+        if self._batch_key in _ACTIVE_BATCHES:
             raise RuntimeError("Call zoom_to() outside viewport.update_settings().")
         self._update_settings({"zoomToAnnotation": annotation_id})
 
@@ -1583,8 +1595,8 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
 
         The location and result values are read-only and reflect the
         metadata when the viewport was last read. The presentation (note,
-        visibility, placement, card location and property visibility) is
-        editable; each edit applies to the viewport.
+        visibility, placement, card location, ``card_offset``, and property
+        visibility) is editable; each edit applies to the viewport.
 
         Raises
         ------

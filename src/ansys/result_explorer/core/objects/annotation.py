@@ -195,32 +195,121 @@ def _read_only_error(name: str) -> AttributeError:
 class AnnotationPropertyVisibility:
     """Visibility of each property on the annotation card."""
 
-    _data: dict[str, Any]
-    _on_change: Callable[[], None] | None
+    __slots__ = ("_read", "_write")
 
-    def __init__(self, data: dict[str, Any], on_change: Callable[[], None] | None) -> None:
+    _read: Callable[[], dict[str, Any]]
+    _write: Callable[[str, bool], None] | None
+
+    def __init__(
+        self,
+        data: dict[str, Any] | Callable[[], dict[str, Any]],
+        on_change: Callable[[], None] | None,
+        *,
+        write_flag: Callable[[str, bool], None] | None = None,
+    ) -> None:
         """Wrap the ``propertyVisibility`` object of a definition."""
-        object.__setattr__(self, "_data", data)
-        object.__setattr__(self, "_on_change", on_change)
+        if callable(data):
+            read = data
+        else:
 
-    def __getattr__(self, name: str) -> bool:
-        """Return the visibility of a card property."""
-        if name not in _PROPERTY_VISIBILITY_KEYS:
-            raise AttributeError(name)
-        return bool(self._data.get(_PROPERTY_VISIBILITY_KEYS[name], False))
+            def read() -> dict[str, Any]:
+                return data
 
-    def __setattr__(self, name: str, value: bool) -> None:
-        """Set the visibility of a card property and apply it."""
-        if name not in _PROPERTY_VISIBILITY_KEYS:
-            raise AttributeError(name)
-        if self._on_change is None:
+            if on_change is not None:
+
+                def write(key: str, value: bool) -> None:
+                    data[key] = value
+                    on_change()
+
+                write_flag = write
+
+        self._read = read
+        self._write = write_flag
+
+    def _get_flag(self, name: str) -> bool:
+        return bool(self._read().get(_PROPERTY_VISIBILITY_KEYS[name], False))
+
+    def _set_flag(self, name: str, value: bool) -> None:
+        if self._write is None:
             raise _read_only_error(f"property_visibility.{name}")
-        self._data[_PROPERTY_VISIBILITY_KEYS[name]] = bool(value)
-        self._on_change()
+        self._write(_PROPERTY_VISIBILITY_KEYS[name], bool(value))
+
+    @property
+    def anchor_id(self) -> bool:
+        """Whether the card shows the anchor's mesh entity ID."""
+        return self._get_flag("anchor_id")
+
+    @anchor_id.setter
+    def anchor_id(self, value: bool) -> None:
+        self._set_flag("anchor_id", value)
+
+    @property
+    def anchor_body_label(self) -> bool:
+        """Whether the card shows the anchor's body label."""
+        return self._get_flag("anchor_body_label")
+
+    @anchor_body_label.setter
+    def anchor_body_label(self, value: bool) -> None:
+        self._set_flag("anchor_body_label", value)
+
+    @property
+    def mesh_location(self) -> bool:
+        """Whether the card shows the undeformed anchor location."""
+        return self._get_flag("mesh_location")
+
+    @mesh_location.setter
+    def mesh_location(self, value: bool) -> None:
+        self._set_flag("mesh_location", value)
+
+    @property
+    def deformed_location(self) -> bool:
+        """Whether the card shows the deformed anchor location."""
+        return self._get_flag("deformed_location")
+
+    @deformed_location.setter
+    def deformed_location(self, value: bool) -> None:
+        self._set_flag("deformed_location", value)
+
+    @property
+    def result_name(self) -> bool:
+        """Whether the card shows the result name."""
+        return self._get_flag("result_name")
+
+    @result_name.setter
+    def result_name(self, value: bool) -> None:
+        self._set_flag("result_name", value)
+
+    @property
+    def result_component(self) -> bool:
+        """Whether the card shows the result component."""
+        return self._get_flag("result_component")
+
+    @result_component.setter
+    def result_component(self, value: bool) -> None:
+        self._set_flag("result_component", value)
+
+    @property
+    def result_value(self) -> bool:
+        """Whether the card shows the result value."""
+        return self._get_flag("result_value")
+
+    @result_value.setter
+    def result_value(self, value: bool) -> None:
+        self._set_flag("result_value", value)
+
+    @property
+    def note(self) -> bool:
+        """Whether the card shows the note."""
+        return self._get_flag("note")
+
+    @note.setter
+    def note(self, value: bool) -> None:
+        self._set_flag("note", value)
 
     def to_dict(self) -> dict[str, bool]:
         """Return the visibility of each card property."""
-        return {name: getattr(self, name) for name in _PROPERTY_VISIBILITY_KEYS}
+        data = self._read()
+        return {name: bool(data.get(key, False)) for name, key in _PROPERTY_VISIBILITY_KEYS.items()}
 
     def __repr__(self) -> str:
         """Return the visibility of each card property."""
@@ -551,12 +640,18 @@ class _LiveAnnotation(_SceneResolution):
     @property
     def property_visibility(self) -> AnnotationPropertyVisibility:
         """Visibility of each property on the card."""
-        data = dict(self._current()._data.get("propertyVisibility", {}))
 
-        def write() -> None:
-            self._edit(lambda a: a._set("propertyVisibility", dict(data)))
+        def read() -> dict[str, Any]:
+            return self._current()._data.get("propertyVisibility", {})
 
-        return AnnotationPropertyVisibility(data, write)
+        def write(key: str, value: bool) -> None:
+            def edit(annotation: Annotation) -> None:
+                data = annotation._data.get("propertyVisibility", {})
+                annotation._set("propertyVisibility", {**data, key: value})
+
+            self._edit(edit)
+
+        return AnnotationPropertyVisibility(read, None, write_flag=write)
 
     def __repr__(self) -> str:
         """Return a short description of the annotation."""

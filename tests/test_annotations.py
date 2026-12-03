@@ -17,6 +17,7 @@
 import time
 from collections.abc import Callable
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 from google.protobuf import struct_pb2
@@ -122,6 +123,9 @@ def test_resolved_hot_spot_is_read_only():
     assert hot_spot.result is not None
     assert hot_spot.result.unit == "Pa"
     assert hot_spot.result_reference == AnnotationResultReference("stress", "", 250.0)
+
+    flags = hot_spot.property_visibility
+    assert flags.to_dict().keys() <= set(dir(flags))
 
     with pytest.raises(AttributeError, match="read-only"):
         hot_spot.note = "edited"
@@ -238,6 +242,48 @@ def test_viewport_annotations():
     assert [a["id"] for a in store.saved()] == ["max:1"]
     with pytest.raises(LookupError, match="removed"):
         _ = annotation.note
+
+
+@pytest.mark.parametrize("hot_spot", [False, True])
+def test_saved_visibility_handles_preserve_other_edits(hot_spot):
+    store = _OfflineStore({})
+    if hot_spot:
+        annotation = HotSpot(ResolvedAnnotation(HOT_SPOT), store)
+    else:
+        annotations = ViewportAnnotations(store, lambda _: None)
+        annotation = annotations.add(AnnotationAnchor(position=(0.0, 0.0, 0.1)))
+
+    first = annotation.property_visibility
+    second = annotation.property_visibility
+    first.result_name = True
+    second.result_component = True
+
+    (stored,) = store.saved()
+    assert stored["propertyVisibility"]["resultName"] is True
+    assert stored["propertyVisibility"]["resultComponent"] is True
+    assert first.result_component is True
+
+
+def test_viewport_settings_reject_nested_batches_for_same_client():
+    def make_viewport(client):
+        return Viewport(models.Viewport(id="vp"), client)
+
+    client, other_client = Mock(spec=Client), Mock(spec=Client)
+    for current_client in (client, other_client):
+        current_client._workspace_stub = Mock()
+        current_client._workspace_stub.UpdateViewport.return_value = models.Viewport(id="vp")
+
+    viewport = make_viewport(client)
+    with viewport.update_settings():
+        with make_viewport(other_client).update_settings():
+            pass
+        with pytest.raises(RuntimeError, match="already active"):
+            with make_viewport(client).update_settings():
+                pytest.fail("A nested batch should not start.")
+        assert client._workspace_stub.UpdateViewport.call_count == 1
+
+    assert client._workspace_stub.UpdateViewport.call_count == 2
+    assert other_client._workspace_stub.UpdateViewport.call_count == 2
 
 
 @pytest.mark.parametrize("hot_spot", [False, True])

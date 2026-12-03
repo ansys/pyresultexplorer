@@ -12,7 +12,8 @@ Expose Result Explorer annotations and hot spots in PyResultExplorer:
    metadata, as read-only objects.
 3. Editing a hot spot by copying it into the viewport settings annotations. Only
    the presentation is editable (note, visibility, placement, card location,
-   property visibility). The anchor, sets and result values stay read-only.
+   card offset, property visibility). The anchor, sets and result values stay
+   read-only.
 4. The hot spot definition of a plot definition (detection on the server).
 5. The viewport display options that filter the detected hot spots.
 
@@ -126,6 +127,7 @@ Shared attributes of `ViewportAnnotation` and `HotSpot`:
 | `visibility` | yes | |
 | `placement` | yes | `AnnotationPlacement.follow_scene` or `screen_pinned` |
 | `card_screen_location` | yes | `(x, y)` of a pinned card, as fractions of the viewport from `(0, 0)` top left to `(1, 1)` bottom right |
+| `card_offset` | yes | `(left_gap, down_gap)` in pixels for a scene-following card, or `None` for the default |
 | `property_visibility` | yes | `AnnotationPropertyVisibility`, 8 flags |
 | `status` | no | string: `"resolved"`, or why it isn't shown (`"pending"`, `"inactiveSet"`, ...), or `None` until resolved |
 | `body_hidden` | no | all bodies of the anchor are hidden |
@@ -175,8 +177,10 @@ Design rules:
   set. Reading a removed user annotation raises `LookupError`.
 - **Batching.** `viewport.update_settings()` starts from the current
   viewport state. Inside it, edits go to the batched settings and are
-  applied with them in a single call. Open batches are tracked by viewport
-  ID, so items read from any `Viewport` object of the viewport join them.
+  applied with them in a single call. Open batches are scoped to a client
+  and viewport ID, so items from another wrapper on the same client join
+  the batch. Nesting a batch for the same client and viewport raises
+  `RuntimeError`.
 - **Freshness.** Presentation fields of hot spots read the settings, so edits
   are visible immediately. Resolution and data fields reflect the metadata
   when the viewport was last read; the web UI publishes it after rendering.
