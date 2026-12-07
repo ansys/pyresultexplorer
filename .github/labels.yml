@@ -25,3 +25,7 @@
 - name: release
   description: Anything related to an incoming release
   color: ffffff
+
+- name: mcp-testing
+  description: Marks issues detected by testing/benchmarking the mcp-testing
+  color: ff3fec
