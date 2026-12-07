@@ -18,7 +18,7 @@ import logging
 
 import pytest
 
-from ansys.result_explorer.core import models
+from ansys.result_explorer.core import Client, ResultExplorerError, models
 from ansys.result_explorer.core.objects import Solution
 from ansys.result_explorer.core.objects.chart_definition import (
     ChartDefinition,
@@ -36,6 +36,28 @@ from ansys.result_explorer.core.objects.plot_definition import (
 )
 
 log = logging.getLogger(__name__)
+
+PLOTLY_FIGURE_SCRIPT = """\
+import plotly.graph_objects as go
+
+
+def get_plotly_figure(simulation, definition, context):
+    return go.Figure(data=[go.Bar(x=[1, 2, 3], y=[10.0, 20.0, 30.0], name="Bars")])
+"""
+
+# Chart data without an independent series cannot be displayed by the web UI
+NO_INDEPENDENT_SERIES_SCRIPT = """\
+from ansys.result_explorer.server.utils import ChartSeries
+
+
+def get_custom_chart_data(simulation, definition, context):
+    return [ChartSeries(name="Values", values=[1.0, 2.0, 3.0])]
+"""
+
+FAILING_CHART_SCRIPT = """\
+def get_custom_chart_data(simulation, definition, context):
+    raise RuntimeError("intentional chart script error")
+"""
 
 
 def test_chart(multiple_connections_solution: Solution):
@@ -212,6 +234,57 @@ def test_chart_total_field_without_components(rx, cp_transient_solution: Solutio
     chart_view = sol.create_chart(chart_def)
     assert chart_view.definition.results is not None
     assert chart_view.definition.results[0].fields == [Field(ResultFieldName.total_displacement)]
+
+
+def test_plotly_chart_assigned_to_viewport(rx: Client, multiple_connections_solution: Solution):
+    """Assigning a plotly figure chart to a viewport returns once the chart is rendered.
+
+    Regression test for https://github.com/ansys/pyresultexplorer/issues/257.
+    """
+    chart_view = multiple_connections_solution.create_chart(
+        ChartDefinition(
+            name="Plotly Figure Chart",
+            user_defined=True,
+            plotly_figure=True,
+            script=PLOTLY_FIGURE_SCRIPT,
+        )
+    )
+
+    workspace = rx.create_workspace("Plotly Chart Workspace")
+    viewport = workspace.viewports[0].set_view(chart_view, wait=True)
+
+    assert viewport.view_id == chart_view.id
+    assert viewport.ready
+
+
+def test_chart_processing_error_is_surfaced(rx: Client, multiple_connections_solution: Solution):
+    """When the web UI cannot display the chart data, the error propagates to the caller."""
+    chart_view = multiple_connections_solution.create_chart(
+        ChartDefinition(
+            name="Chart Without Independent Series",
+            user_defined=True,
+            script=NO_INDEPENDENT_SERIES_SCRIPT,
+        )
+    )
+
+    workspace = rx.create_workspace("Chart Processing Error Workspace")
+    with pytest.raises(ResultExplorerError, match="Unable to find a time series in chart"):
+        workspace.viewports[0].set_view(chart_view, wait=True)
+
+
+def test_chart_script_error_is_surfaced(rx: Client, multiple_connections_solution: Solution):
+    """When the user-defined chart script raises, the error propagates to the caller."""
+    chart_view = multiple_connections_solution.create_chart(
+        ChartDefinition(
+            name="Failing User Defined Chart",
+            user_defined=True,
+            script=FAILING_CHART_SCRIPT,
+        )
+    )
+
+    workspace = rx.create_workspace("Failing Chart Workspace")
+    with pytest.raises(ResultExplorerError, match="intentional chart script error"):
+        workspace.viewports[0].set_view(chart_view, wait=True)
 
 
 class TestChartDefinitionConversion:
