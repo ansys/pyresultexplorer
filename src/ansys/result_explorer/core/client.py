@@ -67,6 +67,7 @@ def _fetch_server_certificate(host: str, port: int, timeout: float = 10.0) -> by
         PEM-encoded server certificate.
 
     """
+    # gRPC targets bracket IPv6 addresses; sockets need them bare
     hostname = host[1:-1] if host.startswith("[") and host.endswith("]") else host
     try:
         pem = ssl.get_server_certificate((hostname, port), timeout=timeout)
