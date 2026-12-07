@@ -49,6 +49,34 @@ DEFAULT_RESULT_PROVIDER = "Local"
 RX_SESSION_EXTENSION = ".rxs"
 
 
+def _fetch_server_certificate(host: str, port: int, timeout: float = 10.0) -> bytes:
+    """Download the certificate presented by a TLS server without verifying it.
+
+    Parameters
+    ----------
+    host : str
+        Hostname or IP address. IPv6 addresses may be enclosed in brackets.
+    port : int
+        Port number.
+    timeout : float, optional
+        Connection timeout in seconds. Default is 10.
+
+    Returns
+    -------
+    bytes
+        PEM-encoded server certificate.
+
+    """
+    hostname = host[1:-1] if host.startswith("[") and host.endswith("]") else host
+    try:
+        pem = ssl.get_server_certificate((hostname, port), timeout=timeout)
+    except OSError as e:
+        raise ResultExplorerError(
+            f"Unable to retrieve the server certificate from {host}:{port}: {e}"
+        ) from e
+    return pem.encode("utf-8")
+
+
 class GrpcStubWrapper:
     """Wrapper that automatically handles gRPC errors and injects metadata for insecure channels."""
 
@@ -104,6 +132,7 @@ class Client:
         insecure: bool = False,
         custom_headers: list[tuple[str, str]] | None = None,
         instance: "ResultExplorerInstance | None" = None,
+        verify_ssl: bool = True,
     ) -> None:
         """Initialize the client and connect to Result Explorer.
 
@@ -130,6 +159,14 @@ class Client:
         instance : ResultExplorerInstance, optional
             Result Explorer instance to tie the client lifetime to. When the client
             is destroyed, the instance will be stopped as well.
+        verify_ssl : bool, optional
+            If ``False``, skip verification of the server certificate: the
+            certificate presented by the server is downloaded when connecting and
+            trusted as-is (trust on first use). The connection is still encrypted,
+            but it is not protected against man-in-the-middle attacks. Useful for
+            servers using self-signed certificates. ``ca_cert_path`` is ignored and
+            an ``UnsecureConnectionWarning`` is issued. Has no effect when
+            ``insecure=True``. Default is ``True``.
 
         """
         self._host = host
@@ -158,21 +195,25 @@ class Client:
                 stacklevel=2,
             )
             self._channel = grpc.insecure_channel(target, options=channel_options)
-        elif ca_cert_path is not None:
-            with open(ca_cert_path, "rb") as f:
-                trusted_ca = f.read()
+        else:
+            if not verify_ssl:
+                msg = (
+                    f"Server certificate verification is disabled for {target}. "
+                    "The certificate presented by the server is trusted without verification."
+                )
+                warnings.warn(msg, UnsecureConnectionWarning, stacklevel=2)
+                trusted_ca = _fetch_server_certificate(self._host, self._grpc_port)
+            elif ca_cert_path is not None:
+                with open(ca_cert_path, "rb") as f:
+                    trusted_ca = f.read()
+            else:
+                # if no CA certificate path is provided, use the default system CA certificates
+                certs = ssl.create_default_context().get_ca_certs(True)
+                trusted_ca = "".join(ssl.DER_cert_to_PEM_cert(cert) for cert in certs).encode(
+                    "utf-8"
+                )
             ssl_credentials = grpc.ssl_channel_credentials(root_certificates=trusted_ca)
             self._channel = grpc.secure_channel(target, ssl_credentials, options=channel_options)
-        else:
-            # if no CA certificate path is provided, use the default system CA certificates
-            certs = ssl.create_default_context().get_ca_certs(True)
-            cert_string = ""
-            for cert in certs:
-                cert_string += ssl.DER_cert_to_PEM_cert(cert)
-            ssl_credentials = grpc.ssl_channel_credentials(
-                root_certificates=cert_string.encode("utf-8")
-            )
-            self._channel = grpc.secure_channel(target, ssl_credentials)
 
         # Wrap stubs to handle errors in a centralized way
         # To enable autocompletion on the stubs, we use a 'wrong' type annotation.
@@ -308,8 +349,29 @@ class Client:
         self._default_result_provider = value
 
     @classmethod
-    def connect_with_token(cls, token: str) -> "Client":
-        """Connect with a base64 encoded json object that contains the connection info."""
+    def connect_with_token(
+        cls, token: str, ca_cert_path: str | None = None, verify_ssl: bool = True
+    ) -> "Client":
+        """Connect with a base64 encoded json object that contains the connection info.
+
+        Parameters
+        ----------
+        token : str
+            Base64 encoded connection token.
+        ca_cert_path : str, optional
+            Path to CA certificate for secure gRPC connection. Overrides the
+            CA certificate path contained in the token, if any.
+        verify_ssl : bool, optional
+            If ``False``, trust the certificate presented by the server without
+            verifying it (for example, a self-signed certificate). See
+            :class:`Client` for details. Default is ``True``.
+
+        Returns
+        -------
+        Client
+            Connected client.
+
+        """
         decoded_bytes = base64.b64decode(token)
         json_string = decoded_bytes.decode("utf-8")
         connection_token = ConnectionToken.create(json.loads(json_string))
@@ -325,8 +387,11 @@ class Client:
             grpc_port=url.port,
             grpc_resource_name=hps_data.grpc_resource_name if hps_data else None,
             session_id=connection_token.session_id,
-            ca_cert_path=connection_token.ca_cert_path,
-            insecure=(url.scheme == "http"),
+            ca_cert_path=ca_cert_path
+            if ca_cert_path is not None
+            else connection_token.ca_cert_path,
+            insecure=(url.scheme == "http") if ca_cert_path is None else False,
+            verify_ssl=verify_ssl,
         )
 
     @property
