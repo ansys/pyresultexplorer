@@ -33,6 +33,7 @@ charts, and named selections cannot be created, updated, or deleted.
 # Import dependencies
 # -------------------
 import tempfile
+import time
 from pathlib import Path
 
 from ansys.result_explorer.core import BrowserType, WebLaunchConfig, launch_result_explorer
@@ -114,6 +115,10 @@ restored_viewports = restored_workspace.viewports
 assert len(restored_viewports) == 4, "Expected all four viewports to be restored"
 for restored_viewport in restored_viewports:
     assert restored_viewport.view_id, "Expected the viewport's view to be restored"
+
+while not all(v.ready for v in restored_workspace.viewports):
+    time.sleep(1)  # Give the viewports some time to render before saving the snapshot
+
 restored_viewports[0].save_snapshot(
     file_path="051-cached-session-read-only.png",
     settings=get_example_snapshot_settings(),
