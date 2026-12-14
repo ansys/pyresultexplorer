@@ -92,6 +92,13 @@ jobs:
           - should-release: false
             os: macos-latest
     steps:
+      - name: Install and verify unzip
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install unzip --yes --no-progress
+          command -v unzip
+
       - name: Build wheelhouse and perform smoke test
         uses: ansys/actions/build-wheelhouse@f5e1481b9c128197a30d1dc1dfc52b8cd6865555 # v11.1.5
         with:
