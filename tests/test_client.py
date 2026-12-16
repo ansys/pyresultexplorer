@@ -16,6 +16,7 @@
 
 import base64
 import json
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -24,7 +25,12 @@ import grpc
 import pytest
 
 from ansys.result_explorer.core import __version__, models
-from ansys.result_explorer.core.client import Client, ResultExplorerError
+from ansys.result_explorer.core.client import (
+    Client,
+    ResultExplorerError,
+    _fetch_server_certificate,
+)
+from ansys.result_explorer.core.exceptions import UnsecureConnectionWarning
 
 
 @pytest.mark.parametrize("filename", ["nested/session.rxs", "session", "session.txt"])
@@ -255,6 +261,58 @@ def test_connection_token_round_trip_preserves_security(
         Client.connect_with_token(client.connection_token)
 
     assert init.call_args.kwargs["insecure"] is insecure
+
+
+@pytest.mark.parametrize(
+    "verify_ssl", [True, False], ids=["system-ca-keeps-channel-options", "no-verify-overrides-ca"]
+)
+def test_secure_channel_root_certificates_and_options(tmp_path: Path, verify_ssl: bool) -> None:
+    ca_cert_path = tmp_path / "ca.pem"
+    ca_cert_path.write_bytes(b"from-file")
+    with (
+        patch.object(Client, "_check_compatibility"),
+        patch(
+            "ansys.result_explorer.core.client._fetch_server_certificate",
+            return_value=b"from-server",
+        ),
+        patch("grpc.ssl_channel_credentials") as creds,
+        patch("grpc.secure_channel") as secure_channel,
+        warnings.catch_warnings(record=True) as caught,
+    ):
+        warnings.simplefilter("always")
+        Client(
+            session_id="session",
+            # system-CA path: no CA file; no-verify path: CA file given but must be ignored
+            ca_cert_path=None if verify_ssl else ca_cert_path,
+            verify_ssl=verify_ssl,
+        )
+
+    roots = creds.call_args.kwargs["root_certificates"]
+    if verify_ssl:
+        assert roots not in (b"from-file", b"from-server")
+    else:
+        assert roots == b"from-server"
+        assert any(issubclass(w.category, UnsecureConnectionWarning) for w in caught)
+    # regression: the system-CA path used to drop the channel options
+    options = dict(secure_channel.call_args.kwargs["options"])
+    assert options["grpc.max_receive_message_length"] == -1
+
+
+def test_connect_with_token_forwards_verify_ssl() -> None:
+    token = base64.b64encode(
+        json.dumps({"grpcBaseUrl": "https://example.com:1234/", "sessionId": "session"}).encode()
+    ).decode()
+    with patch.object(Client, "__init__", return_value=None, autospec=True) as init:
+        Client.connect_with_token(token, verify_ssl=False)
+
+    assert init.call_args.kwargs["verify_ssl"] is False
+
+
+def test_fetch_server_certificate_strips_ipv6_brackets() -> None:
+    # gRPC targets need "[::1]", but ssl.get_server_certificate needs the bare address
+    with patch("ssl.get_server_certificate", return_value="PEM") as get_cert:
+        _fetch_server_certificate("[::1]", 1234)
+    assert get_cert.call_args.args[0] == ("::1", 1234)
 
 
 def test_default_result_provider(rx):
