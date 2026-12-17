@@ -31,6 +31,10 @@ class ResultExplorerError(RuntimeError):
         return cls(f"{details}")
 
 
+class ResultExplorerTimeoutError(ResultExplorerError, TimeoutError):
+    """Exception raised when a Result Explorer operation times out."""
+
+
 class UnsecureConnectionWarning(Warning):
     """Warning for unencrypted gRPC connections."""
 
