@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
+import time
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -31,6 +33,7 @@ from google.protobuf import struct_pb2
 from google.protobuf.json_format import MessageToDict, ParseDict
 
 from .. import models
+from ..exceptions import ResultExplorerError, ResultExplorerTimeoutError
 from .annotation import (
     Annotation,
     AnnotationStore,
@@ -808,11 +811,14 @@ class ViewportSettings:
         req = models.UpdateViewportRequest(
             viewport_id=self._viewport_id,
             settings=self._to_pb(),
-            wait=True,
+            wait=False,
         )
         updated_viewport = self._client._workspace_stub.UpdateViewport(req)
         if self._viewport is not None:
             self._viewport._pb = updated_viewport
+            self._viewport.wait_until_ready()
+        else:
+            Viewport(updated_viewport, self._client).wait_until_ready()
 
     @classmethod
     def _from_pb(
@@ -1421,6 +1427,66 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         """Whether the viewport is ready."""
         return self._pb.ready
 
+    @property
+    def errors(self) -> list[str]:
+        """Errors reported while loading this viewport."""
+        return list(self._pb.errors)
+
+    def wait_until_ready(self, timeout: float | None = 600.0, poll_interval: float = 0.2) -> None:
+        """Wait until the viewport is ready by polling its state.
+
+        Parameters
+        ----------
+        timeout : float or None, optional
+            Maximum time to wait in seconds. If ``None``, wait indefinitely.
+            Defaults to 600 seconds.
+        poll_interval : float, optional
+            Initial interval between polls in seconds. The interval doubles
+            after each poll up to 2 seconds. Defaults to 0.2 seconds.
+
+        Raises
+        ------
+        ValueError
+            If ``timeout`` is negative or either value is not finite, or if
+            ``poll_interval`` is not positive.
+        ResultExplorerError
+            If the server reports errors while loading the viewport.
+        ResultExplorerTimeoutError
+            If the viewport does not become ready before ``timeout``.
+
+        Examples
+        --------
+        Wait for an assigned viewport to finish loading.
+
+        >>> viewport.wait_until_ready(timeout=120.0)
+
+        """
+        if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
+            raise ValueError("timeout must be a non-negative finite number or None.")
+        if not math.isfinite(poll_interval) or poll_interval <= 0:
+            raise ValueError("poll_interval must be a positive finite number.")
+
+        started = time.monotonic()
+        interval = min(poll_interval, 2.0)
+        while True:
+            self._refresh()
+            if self.errors:
+                raise ResultExplorerError(
+                    f"Viewport {self.id!r} failed to load: {'; '.join(self.errors)}"
+                )
+            if self.ready:
+                return
+
+            elapsed = time.monotonic() - started
+            if timeout is not None and elapsed >= timeout:
+                raise ResultExplorerTimeoutError(
+                    f"Timed out waiting for viewport {self.id!r} after {elapsed:.1f} seconds."
+                )
+
+            delay = interval if timeout is None else min(interval, timeout - elapsed)
+            time.sleep(delay)
+            interval = min(interval * 2, 2.0)
+
     def _resolve_view(self) -> View | None:
         """Resolve the assigned view from solution views."""
         if self.view_id and self.solution_id:
@@ -1540,9 +1606,10 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
 
     def _update_settings(self, settings: dict[str, Any]) -> None:
         req = models.UpdateViewportRequest(
-            viewport_id=self.id, settings=_dict_to_settings(settings), wait=True
+            viewport_id=self.id, settings=_dict_to_settings(settings), wait=False
         )
         self._pb = self._client._workspace_stub.UpdateViewport(req)
+        self.wait_until_ready()
 
     def _highlight_annotation(self, annotation_id: str) -> None:
         settings = _ACTIVE_BATCHES.get(self._batch_key)
@@ -1616,22 +1683,44 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         return self._pb.size
 
     @overload
-    def set_view(self, view: PlotView, wait: bool = ...) -> Viewport[PlotViewportSettings]: ...
+    def set_view(
+        self, view: PlotView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[PlotViewportSettings]: ...
     @overload
-    def set_view(self, view: ChartView, wait: bool = ...) -> Viewport[ChartViewportSettings]: ...
+    def set_view(
+        self, view: ChartView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[ChartViewportSettings]: ...
     @overload
-    def set_view(self, view: MeshView, wait: bool = ...) -> Viewport[MeshViewportSettings]: ...
+    def set_view(
+        self, view: MeshView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[MeshViewportSettings]: ...
     @overload
-    def set_view(self, view: View, wait: bool = ...) -> Viewport[ViewportSettings]: ...
-    def set_view(self, view: View, wait: bool = True) -> Viewport:
-        """Assign a view to this viewport."""
+    def set_view(
+        self, view: View, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[ViewportSettings]: ...
+    def set_view(self, view: View, wait: bool = True, timeout: float | None = 600.0) -> Viewport:
+        """Assign a view to this viewport.
+
+        Parameters
+        ----------
+        view : View
+            View to assign.
+        wait : bool, optional
+            Whether to wait until the viewport is ready. Defaults to True.
+        timeout : float or None, optional
+            Maximum time to wait in seconds when ``wait`` is True. If
+            ``None``, wait indefinitely. Defaults to 600 seconds.
+
+        """
         req = models.UpdateViewportRequest(
             viewport_id=self.id,
             solution_id=view.solution.id,
             view_id=view.id,
-            wait=wait,
+            wait=False,
         )
         self._pb = self._client._workspace_stub.UpdateViewport(req)
+        if wait:
+            self.wait_until_ready(timeout=timeout)
         return self
 
     def take_snapshot(self, settings: models.SnapshotSettings | None = None) -> bytes:

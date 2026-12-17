@@ -16,6 +16,7 @@
 
 import logging
 import time
+from types import SimpleNamespace
 from typing import Literal, cast
 
 import pytest
@@ -29,7 +30,10 @@ from ansys.result_explorer.core import (
     LogsViewportSettings,
     MeshViewportSettings,
     PlotViewportMetadata,
+    ResultExplorerError,
+    ResultExplorerTimeoutError,
     ThreeDViewportSettings,
+    View,
     ViewportSettings,
     models,
 )
@@ -54,6 +58,28 @@ from ansys.result_explorer.core.objects.viewport import (
 NO_CLIENT = cast(Client, None)
 
 log = logging.getLogger(__name__)
+
+
+class _ViewportStub:
+    def __init__(self, responses: list[models.Viewport]) -> None:
+        self.responses = iter(responses)
+        self.requests: list[models.UpdateViewportRequest] = []
+
+    def update_viewport(self, request: models.UpdateViewportRequest) -> models.Viewport:
+        self.requests.append(request)
+        return next(self.responses)
+
+    UpdateViewport = update_viewport
+
+
+class _ViewportClient:
+    def __init__(self, responses: list[models.Viewport]) -> None:
+        self._workspace_stub = _ViewportStub(responses)
+
+
+def _make_viewport(responses: list[models.Viewport]) -> tuple[Viewport, _ViewportStub]:
+    client = _ViewportClient(responses)
+    return Viewport(models.Viewport(id="viewport"), cast(Client, client)), client._workspace_stub
 
 
 def test_viewports(rx, multiple_connections_solution):
@@ -133,6 +159,94 @@ def test_viewport_settings_round_trip():
     round_tripped = _settings_to_dict(_dict_to_settings(settings))
 
     assert round_tripped == {**settings, "transparentBodies": []}
+
+
+def test_wait_until_ready_polls_until_ready(monkeypatch):
+    viewport, stub = _make_viewport(
+        [
+            models.Viewport(id="viewport", ready=False),
+            models.Viewport(id="viewport", ready=False),
+            models.Viewport(id="viewport", ready=True),
+        ]
+    )
+    monkeypatch.setattr("ansys.result_explorer.core.objects.viewport.time.sleep", lambda _: None)
+
+    viewport.wait_until_ready(timeout=1.0, poll_interval=0.001)
+
+    assert viewport.ready
+    assert len(stub.requests) == 3
+    assert all(not request.wait for request in stub.requests)
+
+
+def test_wait_until_ready_raises_reported_errors():
+    viewport, _ = _make_viewport(
+        [models.Viewport(id="viewport", ready=False, errors=["failed to render"])]
+    )
+
+    with pytest.raises(ResultExplorerError, match="failed to render"):
+        viewport.wait_until_ready()
+
+
+def test_wait_until_ready_raises_timeout():
+    viewport, _ = _make_viewport([models.Viewport(id="viewport", ready=False)])
+
+    with pytest.raises(ResultExplorerTimeoutError, match="viewport.*after"):
+        viewport.wait_until_ready(timeout=0)
+
+
+def test_set_view_uses_nonblocking_update_and_waits(monkeypatch):
+    viewport, stub = _make_viewport(
+        [
+            models.Viewport(id="viewport", ready=False),
+            models.Viewport(id="viewport", ready=True),
+        ]
+    )
+    view = cast(
+        View,
+        SimpleNamespace(id="view", solution=SimpleNamespace(id="solution")),
+    )
+    monkeypatch.setattr("ansys.result_explorer.core.objects.viewport.time.sleep", lambda _: None)
+
+    viewport.set_view(view, timeout=1.0)
+
+    assert stub.requests[0].solution_id == "solution"
+    assert stub.requests[0].view_id == "view"
+    assert all(not request.wait for request in stub.requests)
+
+
+def test_update_settings_uses_nonblocking_update_then_poll(monkeypatch):
+    viewport, stub = _make_viewport(
+        [
+            models.Viewport(id="viewport", ready=False),
+            models.Viewport(id="viewport", ready=True),
+        ]
+    )
+    monkeypatch.setattr("ansys.result_explorer.core.objects.viewport.time.sleep", lambda _: None)
+
+    viewport._update_settings({"showMesh": True})
+
+    assert len(stub.requests) == 2
+    assert stub.requests[0].settings
+    assert all(not request.wait for request in stub.requests)
+
+
+def test_batched_settings_use_nonblocking_update_then_poll(monkeypatch):
+    viewport, stub = _make_viewport(
+        [
+            models.Viewport(id="viewport", ready=True),
+            models.Viewport(id="viewport", ready=False),
+            models.Viewport(id="viewport", ready=True),
+        ]
+    )
+    monkeypatch.setattr("ansys.result_explorer.core.objects.viewport.time.sleep", lambda _: None)
+
+    with viewport.update_settings() as options:
+        options._pb_obj["showMesh"] = True
+
+    setting_updates = [request for request in stub.requests if request.settings]
+    assert len(setting_updates) == 1
+    assert all(not request.wait for request in stub.requests)
+    assert viewport.ready
 
 
 def test_viewport_setting_options():
