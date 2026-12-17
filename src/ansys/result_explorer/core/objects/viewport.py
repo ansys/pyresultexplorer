@@ -93,6 +93,11 @@ _NUMBER_SETTING_KEYS = {
 }
 
 
+def _validate_timeout(timeout: float | None) -> None:
+    if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
+        raise ValueError("timeout must be a non-negative finite number or None.")
+
+
 def _setting_value_to_python(value: models.SettingValue) -> _PyValue:
     """Convert a viewport setting value to a Python value."""
     kind = value.WhichOneof("kind")
@@ -816,9 +821,9 @@ class ViewportSettings:
         updated_viewport = self._client._workspace_stub.UpdateViewport(req)
         if self._viewport is not None:
             self._viewport._pb = updated_viewport
-            self._viewport.wait_until_ready()
+            self._viewport._wait_after_update()
         else:
-            Viewport(updated_viewport, self._client).wait_until_ready()
+            Viewport(updated_viewport, self._client)._wait_after_update()
 
     @classmethod
     def _from_pb(
@@ -1432,6 +1437,18 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         """Errors reported while loading this viewport."""
         return list(self._pb.errors)
 
+    def _raise_for_errors(self) -> None:
+        if self.errors:
+            raise ResultExplorerError(
+                f"Viewport {self.id!r} failed to load: {'; '.join(self.errors)}"
+            )
+
+    def _wait_after_update(self, timeout: float | None = 600.0) -> None:
+        _validate_timeout(timeout)
+        self._raise_for_errors()
+        if not self.ready:
+            self.wait_until_ready(timeout=timeout)
+
     def wait_until_ready(self, timeout: float | None = 600.0, poll_interval: float = 0.2) -> None:
         """Wait until the viewport is ready by polling its state.
 
@@ -1461,8 +1478,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         >>> viewport.wait_until_ready(timeout=120.0)
 
         """
-        if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
-            raise ValueError("timeout must be a non-negative finite number or None.")
+        _validate_timeout(timeout)
         if not math.isfinite(poll_interval) or poll_interval <= 0:
             raise ValueError("poll_interval must be a positive finite number.")
 
@@ -1470,10 +1486,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         interval = min(poll_interval, 2.0)
         while True:
             self._refresh()
-            if self.errors:
-                raise ResultExplorerError(
-                    f"Viewport {self.id!r} failed to load: {'; '.join(self.errors)}"
-                )
+            self._raise_for_errors()
             if self.ready:
                 return
 
@@ -1609,7 +1622,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
             viewport_id=self.id, settings=_dict_to_settings(settings), wait=False
         )
         self._pb = self._client._workspace_stub.UpdateViewport(req)
-        self.wait_until_ready()
+        self._wait_after_update()
 
     def _highlight_annotation(self, annotation_id: str) -> None:
         settings = _ACTIVE_BATCHES.get(self._batch_key)
@@ -1720,7 +1733,7 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         )
         self._pb = self._client._workspace_stub.UpdateViewport(req)
         if wait:
-            self.wait_until_ready(timeout=timeout)
+            self._wait_after_update(timeout=timeout)
         return self
 
     def take_snapshot(self, settings: models.SnapshotSettings | None = None) -> bytes:

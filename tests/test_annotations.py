@@ -271,7 +271,9 @@ def test_viewport_settings_reject_nested_batches_for_same_client():
     client, other_client = Mock(spec=Client), Mock(spec=Client)
     for current_client in (client, other_client):
         current_client._workspace_stub = Mock()
-        current_client._workspace_stub.UpdateViewport.return_value = models.Viewport(id="vp")
+        current_client._workspace_stub.UpdateViewport.return_value = models.Viewport(
+            id="vp", ready=True
+        )
 
     viewport = make_viewport(client)
     with viewport.update_settings():
