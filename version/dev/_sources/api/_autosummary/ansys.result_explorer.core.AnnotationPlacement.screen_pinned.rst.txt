@@ -1,0 +1,6 @@
+screen\_pinned
+==============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationPlacement.screen_pinned

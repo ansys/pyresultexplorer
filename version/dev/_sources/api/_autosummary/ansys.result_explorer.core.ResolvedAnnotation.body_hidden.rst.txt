@@ -1,0 +1,6 @@
+body\_hidden
+============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: ResolvedAnnotation.body_hidden

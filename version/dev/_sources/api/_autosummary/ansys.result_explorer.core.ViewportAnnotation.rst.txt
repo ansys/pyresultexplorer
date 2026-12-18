@@ -1,0 +1,50 @@
+﻿ViewportAnnotation
+==================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: ViewportAnnotation
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+      
+      ViewportAnnotation.highlight
+      
+      
+      ViewportAnnotation.zoom_to
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      ViewportAnnotation.anchor
+      ViewportAnnotation.body_hidden
+      ViewportAnnotation.card_offset
+      ViewportAnnotation.card_screen_location
+      ViewportAnnotation.deformed_location
+      ViewportAnnotation.id
+      ViewportAnnotation.mesh_location
+      ViewportAnnotation.note
+      ViewportAnnotation.placement
+      ViewportAnnotation.property_visibility
+      ViewportAnnotation.result
+      ViewportAnnotation.result_reference
+      ViewportAnnotation.scene_location
+      ViewportAnnotation.set_ids
+      ViewportAnnotation.status
+      ViewportAnnotation.visibility
+   
+   

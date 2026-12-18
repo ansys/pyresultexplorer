@@ -1,0 +1,30 @@
+﻿HotSpotKind
+===========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: HotSpotKind
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      HotSpotKind.maximum
+      HotSpotKind.minimum
+   
+   

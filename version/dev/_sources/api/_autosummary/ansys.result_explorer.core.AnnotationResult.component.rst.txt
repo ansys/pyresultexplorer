@@ -1,0 +1,6 @@
+component
+=========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationResult.component

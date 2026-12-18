@@ -1,0 +1,6 @@
+highlighted\_annotation\_id
+===========================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: MeshViewportSettings.highlighted_annotation_id

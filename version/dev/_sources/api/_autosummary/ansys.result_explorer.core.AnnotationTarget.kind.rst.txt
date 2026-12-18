@@ -1,0 +1,6 @@
+kind
+====
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationTarget.kind

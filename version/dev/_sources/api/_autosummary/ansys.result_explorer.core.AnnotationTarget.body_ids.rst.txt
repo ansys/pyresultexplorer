@@ -1,0 +1,6 @@
+body\_ids
+=========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationTarget.body_ids

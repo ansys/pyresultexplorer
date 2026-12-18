@@ -1,0 +1,6 @@
+group
+=====
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: Annotation.group

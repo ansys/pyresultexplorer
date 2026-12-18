@@ -1,0 +1,6 @@
+anchor
+======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: HotSpot.anchor

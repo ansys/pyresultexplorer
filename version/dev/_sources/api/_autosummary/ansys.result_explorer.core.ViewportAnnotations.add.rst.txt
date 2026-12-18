@@ -1,0 +1,6 @@
+add
+===
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: ViewportAnnotations.add

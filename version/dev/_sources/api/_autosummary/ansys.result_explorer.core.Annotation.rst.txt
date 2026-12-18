@@ -1,0 +1,41 @@
+﻿Annotation
+==========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: Annotation
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      Annotation.anchor
+      Annotation.card_offset
+      Annotation.card_screen_location
+      Annotation.group
+      Annotation.id
+      Annotation.is_hot_spot
+      Annotation.note
+      Annotation.placement
+      Annotation.property_visibility
+      Annotation.result_reference
+      Annotation.set_ids
+      Annotation.source
+      Annotation.visibility
+   
+   

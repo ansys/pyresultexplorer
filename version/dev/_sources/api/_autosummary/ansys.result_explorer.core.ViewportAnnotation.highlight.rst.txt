@@ -1,0 +1,6 @@
+highlight
+=========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: ViewportAnnotation.highlight

@@ -1,0 +1,30 @@
+﻿AnnotationPlacement
+===================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: AnnotationPlacement
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      AnnotationPlacement.follow_scene
+      AnnotationPlacement.screen_pinned
+   
+   

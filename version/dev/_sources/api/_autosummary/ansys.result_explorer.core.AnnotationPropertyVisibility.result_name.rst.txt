@@ -1,0 +1,6 @@
+result\_name
+============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: AnnotationPropertyVisibility.result_name

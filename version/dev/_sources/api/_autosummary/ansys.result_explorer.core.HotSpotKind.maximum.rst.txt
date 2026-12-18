@@ -1,0 +1,6 @@
+maximum
+=======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: HotSpotKind.maximum

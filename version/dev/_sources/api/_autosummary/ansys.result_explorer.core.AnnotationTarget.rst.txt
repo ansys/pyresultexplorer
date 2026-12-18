@@ -1,0 +1,32 @@
+﻿AnnotationTarget
+================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: AnnotationTarget
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      AnnotationTarget.body_ids
+      AnnotationTarget.face_node_ids
+      AnnotationTarget.kind
+      AnnotationTarget.id
+   
+   

@@ -1,0 +1,32 @@
+﻿AnnotationResult
+================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: AnnotationResult
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      AnnotationResult.name
+      AnnotationResult.component
+      AnnotationResult.value
+      AnnotationResult.unit
+   
+   

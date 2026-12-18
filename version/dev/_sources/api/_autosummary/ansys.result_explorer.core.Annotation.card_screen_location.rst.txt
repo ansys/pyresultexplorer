@@ -1,0 +1,6 @@
+card\_screen\_location
+======================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: Annotation.card_screen_location

@@ -1,0 +1,6 @@
+face\_node\_ids
+===============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationTarget.face_node_ids

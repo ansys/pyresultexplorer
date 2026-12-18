@@ -1,0 +1,6 @@
+follow\_scene
+=============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationPlacement.follow_scene

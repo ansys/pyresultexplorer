@@ -1,0 +1,6 @@
+is\_edited
+==========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: HotSpot.is_edited

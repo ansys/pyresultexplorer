@@ -1,0 +1,6 @@
+separation\_distance
+====================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: HotSpotDefinition.separation_distance

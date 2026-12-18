@@ -1,0 +1,6 @@
+num\_hotspots
+=============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: HotSpotDefinition.num_hotspots
