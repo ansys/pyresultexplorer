@@ -19,7 +19,7 @@ import time
 
 import pytest
 
-from ansys.result_explorer.core import Client, ResultExplorerError, models, ChartViewportSettings
+from ansys.result_explorer.core import ChartViewportSettings, Client, ResultExplorerError, models
 from ansys.result_explorer.core.objects import Solution
 from ansys.result_explorer.core.objects.chart_definition import (
     ChartDefinition,
