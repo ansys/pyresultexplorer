@@ -243,7 +243,12 @@ class Client:
 
         self._app_info: models.AppInfo | None = None
 
-        self._check_compatibility()
+        try:
+            self._check_compatibility()
+        except BaseException:
+            # The client is unusable; close the channel so gRPC stops reconnecting in the background
+            self._channel.close()
+            raise
 
     def _check_compatibility(self) -> None:
         """Check the compatibility of the client with the server."""
