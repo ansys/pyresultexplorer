@@ -1478,9 +1478,6 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         >>> viewport.wait_until_ready(timeout=120.0)
 
         """
-        if self.ready:
-            return
-
         _validate_timeout(timeout)
         if not math.isfinite(poll_interval) or poll_interval <= 0:
             raise ValueError("poll_interval must be a positive finite number.")
@@ -1650,6 +1647,21 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         return next(
             (r for r in resolved if r.get("definition", {}).get("id") == annotation_id), None
         )
+
+    def refresh(self, wait: bool = False) -> None:
+        """Refresh the current viewport state.
+
+        Parameters
+        ----------
+        wait : bool, optional
+            If True, wait for the viewport to be ready before returning. Default is False.
+
+        """
+        if wait:
+            self.wait_until_ready()
+            return
+
+        self._refresh()
 
     @property
     def annotations(self) -> ViewportAnnotations:

@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import time
 from collections.abc import Callable
 from typing import cast
 from unittest.mock import Mock
@@ -388,21 +387,6 @@ def test_hot_spot_display_options():
     assert raw["hotSpotsThresholdRange"] == {"high": 2.0}
 
 
-def _wait_for_metadata(
-    rx,
-    workspace_id: str,
-    viewport_id: str,
-    condition: Callable[[Viewport], bool],
-    timeout: float = 60.0,
-) -> Viewport:
-    deadline = time.monotonic() + timeout
-    while True:
-        viewport = next(v for v in rx.get_workspace(workspace_id).viewports if v.id == viewport_id)
-        if condition(viewport) or time.monotonic() > deadline:
-            return viewport
-        time.sleep(1)
-
-
 def _hot_spots(viewport: Viewport) -> list[HotSpot]:
     return viewport.hot_spots
 
@@ -434,9 +418,6 @@ def test_annotation_highlight_and_zoom(rx, multiple_connections_solution, reques
         camera = settings.camera_position
         return camera.matrix if camera else None
 
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: bool(v.hot_spots) and camera_matrix(v) is not None
-    )
     (hot_spot,) = viewport.hot_spots
 
     with viewport.update_settings() as settings:
@@ -454,9 +435,6 @@ def test_annotation_highlight_and_zoom(rx, multiple_connections_solution, reques
     before = camera_matrix(viewport)
     assert before is not None
     hot_spot.zoom_to()
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: camera_matrix(v) not in (None, before)
-    )
     after = camera_matrix(viewport)
     assert after is not None
     assert after != before
@@ -481,7 +459,6 @@ def test_hot_spots(rx, multiple_connections_solution):
 
     workspace = rx.create_workspace("Hot spots")
     viewport = workspace.assign_view(view=plot, wait=True)
-    viewport = _wait_for_metadata(rx, workspace.id, viewport.id, lambda v: bool(_hot_spots(v)))
 
     hot_spots = _hot_spots(viewport)
     assert 0 < len(hot_spots) <= 5
@@ -496,9 +473,6 @@ def test_hot_spots(rx, multiple_connections_solution):
 
     assert hot_spot.note == "Max stress"
     assert viewport.settings.hot_spots_max_number == 2
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: _resolved_note_of(v, hot_spot.id) == "Max stress"
-    )
     edited = next(h for h in _hot_spots(viewport) if h.id == hot_spot.id)
     assert edited.is_edited
     assert edited.property_visibility.result_name is True
@@ -516,9 +490,6 @@ def test_annotations_and_hot_spots_by_view_type(rx, multiple_connections_solutio
 
     annotation = viewport.annotations.add(AnnotationAnchor(position=(0.0, 0.0, 0.0)), note="O")
     assert [a.note for a in viewport.annotations] == ["O"]
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: v.annotations[annotation.id].status is not None
-    )
     assert viewport.annotations[annotation.id].status == "resolved"
 
     # An item read from an older Viewport object joins the batch of a newer one
@@ -555,20 +526,13 @@ def test_hot_spots_refresh_on_plot_update(rx, multiple_connections_solution):
     plot = sol.create_plot(definition)
     workspace = rx.create_workspace("Hot spots refresh")
     viewport = workspace.assign_view(view=plot, wait=True)
-    viewport = _wait_for_metadata(rx, workspace.id, viewport.id, lambda v: bool(_hot_spots(v)))
     lowest = max(_hot_spot_values(viewport))
 
     definition = plot.definition
     definition.hot_spot_definition = HotSpotDefinition(kind=HotSpotKind.maximum, num_hotspots=3)
     sol.update_plot(definition)
 
-    viewport = _wait_for_metadata(
-        rx,
-        workspace.id,
-        viewport.id,
-        lambda v: min(_hot_spot_values(v), default=0.0) > lowest,
-        timeout=20.0,
-    )
+    viewport.refresh(wait=True)
     assert min(_hot_spot_values(viewport)) > lowest
 
 
@@ -589,9 +553,6 @@ def test_plot_update_refreshes_open_viewport(rx, multiple_connections_solution):
     )
     workspace = rx.create_workspace("Plot refresh")
     viewport = workspace.assign_view(view=plot, wait=True)
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: bool(_available_results(v))
-    )
     assert _available_results(viewport) == [ResultFieldName.equivalent_von_mises_stress]
 
     definition = plot.definition
@@ -599,13 +560,7 @@ def test_plot_update_refreshes_open_viewport(rx, multiple_connections_solution):
     plot = sol.update_plot(definition)
     assert plot.definition.fields == definition.fields
 
-    viewport = _wait_for_metadata(
-        rx,
-        workspace.id,
-        viewport.id,
-        lambda v: _available_results(v) == [ResultFieldName.principal_stress_1],
-        timeout=20.0,
-    )
+    viewport.refresh(wait=True)
     assert _available_results(viewport) == [ResultFieldName.principal_stress_1]
 
 
@@ -630,9 +585,6 @@ def test_dynamic_and_locked_plot_annotations(rx, cp_transient_solution):
     )
     viewport = workspace.assign_view(view=view, wait=True)
     # The web UI selects the initial set once the plot is loaded
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: bool(_available_results(v)), timeout=30.0
-    )
     viewport.settings.set_id = first_set
     anchor = AnnotationAnchor(
         target=AnnotationTarget(AnnotationTargetKind.node, 10, (sol.bodies[0].id,))
@@ -645,22 +597,11 @@ def test_dynamic_and_locked_plot_annotations(rx, cp_transient_solution):
         set_ids=[first_set],
     )
 
-    def both(condition: Callable[[tuple, tuple], bool]) -> Viewport:
-        return _wait_for_metadata(
-            rx,
-            workspace.id,
-            viewport.id,
-            lambda v: condition(_status_and_value(v, dynamic.id), _status_and_value(v, locked.id)),
-            timeout=30.0,
-        )
-
-    viewport = both(lambda d, lo: d[0] == "resolved" and lo[0] == "resolved")
     first_value = _status_and_value(viewport, dynamic.id)[1]
     assert _status_and_value(viewport, locked.id) == ("resolved", first_value)
 
     # Another set: the dynamic annotation follows it, the locked one is hidden
     viewport.settings.set_id = last_set
-    viewport = both(lambda d, lo: d[1] != first_value and lo[0] == "inactiveSet")
     status, last_value = _status_and_value(viewport, dynamic.id)
     assert status == "resolved"
     assert last_value != first_value
@@ -670,16 +611,13 @@ def test_dynamic_and_locked_plot_annotations(rx, cp_transient_solution):
     # The annotation was read before the set changed: editing it must not
     # restore the set it was read with.
     locked.set_ids = None
-    viewport = both(lambda d, lo: lo[0] == "resolved")
     assert _status_and_value(viewport, locked.id) == ("resolved", last_value)
     assert viewport.settings.set_id == last_set
 
     # Locking the component: shown only while the viewport displays it
     locked.result_reference = AnnotationResultReference(name="displacement", component="X")
-    viewport = both(lambda d, lo: lo[0] == "inactiveResult")
     assert _status_and_value(viewport, dynamic.id)[0] == "resolved"
     viewport.settings.component_name = "X"
-    viewport = both(lambda d, lo: lo[0] == "resolved")
     assert _status_and_value(viewport, locked.id)[0] == "resolved"
 
 
@@ -698,9 +636,6 @@ def test_element_annotations(rx, cp_transient_solution):
         anchor=AnnotationAnchor(
             target=AnnotationTarget(AnnotationTargetKind.element, 8, (body.id,))
         )
-    )
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: v.annotations[annotation.id].status is not None
     )
     annotation = viewport.annotations[annotation.id]
     assert annotation.status == "resolved"
@@ -725,9 +660,6 @@ def test_element_annotations(rx, cp_transient_solution):
         ),
         result_reference=AnnotationResultReference(),
     )
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: v.annotations[annotation.id].status is not None
-    )
     annotation = viewport.annotations[annotation.id]
     assert annotation.status == "ambiguousTarget"
 
@@ -748,9 +680,6 @@ def test_element_annotations(rx, cp_transient_solution):
         ),
         result_reference=AnnotationResultReference(),
     )
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: v.annotations[annotation.id].status is not None
-    )
     annotation = viewport.annotations[annotation.id]
     assert annotation.status == "resolved"
 
@@ -762,9 +691,6 @@ def test_element_annotations(rx, cp_transient_solution):
             )
         ),
         result_reference=AnnotationResultReference(),
-    )
-    viewport = _wait_for_metadata(
-        rx, workspace.id, viewport.id, lambda v: v.annotations[annotation.id].status is not None
     )
     annotation = viewport.annotations[annotation.id]
     assert annotation.status == "unavailableTarget"
