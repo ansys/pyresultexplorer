@@ -1478,6 +1478,9 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         >>> viewport.wait_until_ready(timeout=120.0)
 
         """
+        if self.ready:
+            return
+
         _validate_timeout(timeout)
         if not math.isfinite(poll_interval) or poll_interval <= 0:
             raise ValueError("poll_interval must be a positive finite number.")
@@ -1771,6 +1774,9 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
             (timestamp, logo, legend, solution name, etc.). If None, uses server defaults.
 
         """
+        # Wait until the viewport is ready before taking a snapshot.
+        self.wait_until_ready(poll_interval=0.2)
+
         snapshot_data = self.take_snapshot(settings)
 
         # make sure the directory exists
