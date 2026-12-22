@@ -184,17 +184,37 @@ class Workspace(NamedBaseEntity[models.Workspace]):
         return Viewport(pb_vp, self._client)
 
     @overload
-    def assign_view(self, view: PlotView, wait: bool = ...) -> Viewport[PlotViewportSettings]: ...
+    def assign_view(
+        self, view: PlotView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[PlotViewportSettings]: ...
     @overload
-    def assign_view(self, view: ChartView, wait: bool = ...) -> Viewport[ChartViewportSettings]: ...
+    def assign_view(
+        self, view: ChartView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[ChartViewportSettings]: ...
     @overload
-    def assign_view(self, view: MeshView, wait: bool = ...) -> Viewport[MeshViewportSettings]: ...
+    def assign_view(
+        self, view: MeshView, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[MeshViewportSettings]: ...
     @overload
-    def assign_view(self, view: View, wait: bool = ...) -> Viewport[ViewportSettings]: ...
-    def assign_view(self, view: View, wait: bool = True) -> Viewport:
-        """Assign a view to the first viewport in this workspace."""
+    def assign_view(
+        self, view: View, wait: bool = ..., timeout: float | None = ...
+    ) -> Viewport[ViewportSettings]: ...
+    def assign_view(self, view: View, wait: bool = True, timeout: float | None = 600.0) -> Viewport:
+        """Assign a view to the first viewport in this workspace.
+
+        Parameters
+        ----------
+        view : View
+            View to assign.
+        wait : bool, optional
+            Whether to wait until the viewport is ready. Defaults to True.
+        timeout : float or None, optional
+            Maximum time to wait in seconds when ``wait`` is True. If
+            ``None``, wait indefinitely. Defaults to 600 seconds.
+
+        """
         first_viewport = self.viewports[0]
-        return first_viewport.set_view(view, wait=wait)
+        return first_viewport.set_view(view, wait=wait, timeout=timeout)
 
     def set_sync(
         self,

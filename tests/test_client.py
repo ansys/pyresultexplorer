@@ -315,6 +315,18 @@ def test_fetch_server_certificate_strips_ipv6_brackets() -> None:
     assert get_cert.call_args.args[0] == ("::1", 1234)
 
 
+def test_failed_connection_closes_channel() -> None:
+    # An unclosed channel keeps reconnecting in the background after the client is discarded
+    with (
+        patch.object(Client, "_check_compatibility", side_effect=ResultExplorerError("boom")),
+        patch("grpc.secure_channel") as secure_channel,
+        pytest.raises(ResultExplorerError, match="boom"),
+    ):
+        Client(session_id="session")
+
+    secure_channel.return_value.close.assert_called_once()
+
+
 def test_default_result_provider(rx):
     """Test default result provider getter and setter."""
     # Verify default result provider is set

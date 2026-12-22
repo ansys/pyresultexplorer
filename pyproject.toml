@@ -67,7 +67,7 @@ module.name = "ansys.result_explorer.core"
 
 [tool.uv]
 default-groups = [ "dev" ]
-sources.ansys-api-result-explorer = { git = "https://github.com/ansys/ansys-api-result-explorer", rev = "7be9681d215d0aeaafb107d59237d9b8f25c3781" }
+sources.ansys-api-result-explorer = { git = "https://github.com/ansys/ansys-api-result-explorer", rev = "d36983df9c67112a4f645312b51e9c71ab94c4e3" }
 cache-dir = "./.uv_cache"
 
 [tool.ruff]
