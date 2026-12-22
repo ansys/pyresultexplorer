@@ -1751,7 +1751,9 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
             self._wait_after_update(timeout=timeout)
         return self
 
-    def take_snapshot(self, settings: models.SnapshotSettings | None = None) -> bytes:
+    def take_snapshot(
+        self, settings: models.SnapshotSettings | None = None, wait: bool = True
+    ) -> bytes:
         """Take a snapshot of this viewport.
 
         Parameters
@@ -1759,6 +1761,9 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         settings : SnapshotSettings, optional
             Snapshot settings to control what elements appear in the image
             (timestamp, logo, legend, solution name, etc.). If None, uses server defaults.
+        wait : bool, optional
+            Whether to wait until the viewport is ready before taking the snapshot.
+            Defaults to True.
 
         Returns
         -------
@@ -1766,6 +1771,8 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
             PNG image data.
 
         """
+        if wait:
+            self.wait_until_ready(poll_interval=0.2)
         req = models.CreateSnapshotRequest(viewport_id=self.id)
         if settings is not None:
             req.settings.CopyFrom(settings)
@@ -1773,7 +1780,10 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         return snapshot.data
 
     def save_snapshot(
-        self, file_path: str | Path, settings: models.SnapshotSettings | None = None
+        self,
+        file_path: str | Path,
+        settings: models.SnapshotSettings | None = None,
+        wait: bool = True,
     ) -> None:
         """Take a snapshot of this viewport and save it to PNG.
 
@@ -1784,12 +1794,12 @@ class Viewport[TSettings: ViewportSettings](BaseEntity[models.Viewport]):
         settings : SnapshotSettings, optional
             Snapshot settings to control what elements appear in the image
             (timestamp, logo, legend, solution name, etc.). If None, uses server defaults.
+        wait : bool, optional
+            Whether to wait until the viewport is ready before taking the snapshot.
+            Defaults to True.
 
         """
-        # Wait until the viewport is ready before taking a snapshot.
-        self.wait_until_ready(poll_interval=0.2)
-
-        snapshot_data = self.take_snapshot(settings)
+        snapshot_data = self.take_snapshot(settings, wait=wait)
 
         # make sure the directory exists
         file_path = Path(file_path)
