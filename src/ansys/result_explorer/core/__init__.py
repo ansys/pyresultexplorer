@@ -21,7 +21,7 @@ import importlib.metadata as importlib_metadata
 __version__ = importlib_metadata.version(__name__.replace(".", "-"))
 
 from .client import Client
-from .exceptions import ResultExplorerError
+from .exceptions import ResultExplorerError, ResultExplorerTimeoutError
 from .launch import (
     BrowserType,
     ResultExplorerInstance,
@@ -144,6 +144,7 @@ __all__ = [
     "ResultExplorerError",
     "ResultExplorerInstance",
     "ResultExplorerServerProcess",
+    "ResultExplorerTimeoutError",
     "ResultExplorerWebSession",
     "ResultFieldName",
     "ResultType",

@@ -33,13 +33,10 @@ hot spots:
 
 # %%
 # Import dependencies
-import time
-from collections.abc import Callable
 
 from ansys.result_explorer.core import (
     AnnotationPlacement,
     Field,
-    HotSpot,
     HotSpotDefinition,
     HotSpotKind,
     Location,
@@ -93,20 +90,6 @@ viewport = workspace.assign_view(view=plot, wait=True)
 # is met.
 
 
-def wait_for_hot_spots(
-    viewport: Viewport,
-    condition: Callable[[list[HotSpot]], bool] = bool,
-    timeout: float = 30.0,
-) -> Viewport:
-    """Return the viewport once its hot spots meet ``condition``."""
-    deadline = time.monotonic() + timeout
-    while True:
-        viewport = next(v for v in rx.get_workspace(workspace.id).viewports if v.id == viewport.id)
-        if condition(viewport.hot_spots) or time.monotonic() > deadline:
-            return viewport
-        time.sleep(1)
-
-
 def print_hot_spots(viewport: Viewport) -> None:
     """Print the value and location of each hot spot."""
     for hot_spot in viewport.hot_spots:
@@ -121,7 +104,6 @@ def print_hot_spots(viewport: Viewport) -> None:
 # Inspect the hot spots
 # ---------------------
 # Each hot spot gives its result value and location, read from the data.
-viewport = wait_for_hot_spots(viewport)
 print(f"{len(viewport.hot_spots)} hot spots:")
 print_hot_spots(viewport)
 viewport.save_snapshot(
@@ -137,16 +119,12 @@ with viewport.update_settings() as settings:
     settings.hot_spots_max_number = 3
     settings.hot_spots_separation_distance = 0.005
 
-viewport = wait_for_hot_spots(viewport, lambda hot_spots: 0 < len(hot_spots) <= 3)
 print("Three highest hot spots, 5 mm apart:")
 print_hot_spots(viewport)
 
 # %%
 # Restrict the hot spots to a value range. A ``None`` bound is open.
 viewport.settings.hot_spots_threshold_range = (None, 2.1e8)
-viewport = wait_for_hot_spots(
-    viewport, lambda hot_spots: all(h.result and h.result.value <= 2.1e8 for h in hot_spots)
-)
 print("Hot spots below 210 MPa:")
 print_hot_spots(viewport)
 
@@ -157,7 +135,6 @@ with viewport.update_settings() as settings:
     settings.hot_spots_separation_distance = None
     settings.hot_spots_threshold_range = None
 
-viewport = wait_for_hot_spots(viewport, lambda hot_spots: len(hot_spots) == 5)
 print(f"{len(viewport.hot_spots)} hot spots after clearing the filters")
 
 # %%
@@ -202,15 +179,9 @@ for hot_spot in viewport.hot_spots:
 definition = plot.definition
 definition.hot_spot_definition = HotSpotDefinition(kind=HotSpotKind.minimum, num_hotspots=3)
 plot = sol.update_plot(definition)
+viewport.refresh(wait=True)
 
 highest_value = highest.result.value if highest.result else 0.0
-viewport = wait_for_hot_spots(
-    viewport,
-    lambda hot_spots: (
-        bool(hot_spots)
-        and all(h.result and h.result.value < 0.01 * highest_value for h in hot_spots)
-    ),
-)
 print("Lowest values:")
 print_hot_spots(viewport)
 

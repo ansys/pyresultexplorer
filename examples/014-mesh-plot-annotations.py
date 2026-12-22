@@ -35,15 +35,12 @@ them in the scene:
 
 # %%
 # Import dependencies
-import time
-
 from ansys.result_explorer.core import (
     AnnotationAnchor,
     AnnotationPlacement,
     AnnotationResultReference,
     AnnotationTarget,
     AnnotationTargetKind,
-    Viewport,
     launch_result_explorer,
 )
 from ansys.result_explorer.core.examples import (
@@ -64,24 +61,6 @@ sol = rx.create_solution(name="Annotations Example Solution", file_path=rst_path
 print(f"Solution created: {sol}")
 
 workspace = rx.create_workspace(name="Annotations Example Workspace")
-
-# %%
-# Define a helper to read resolved annotations
-# --------------------------------------------
-# Result Explorer resolves annotations in the scene after rendering. This
-# helper fetches the viewport again until its annotations are resolved.
-
-
-def wait_for_annotations(viewport: Viewport, count: int, timeout: float = 30.0) -> Viewport:
-    """Return the viewport once exactly ``count`` annotations are resolved."""
-    deadline = time.monotonic() + timeout
-    while True:
-        viewport = next(v for v in rx.get_workspace(workspace.id).viewports if v.id == viewport.id)
-        resolved = sum(a.status == "resolved" for a in viewport.annotations)
-        if resolved == count or time.monotonic() > deadline:
-            return viewport
-        time.sleep(1)
-
 
 # %%
 # Find the body to annotate
@@ -114,7 +93,6 @@ print(mesh_annotation.property_visibility)
 
 # %%
 # Once resolved, the annotation also gives the node location.
-mesh_viewport = wait_for_annotations(mesh_viewport, count=1)
 mesh_annotation = mesh_viewport.annotations[mesh_annotation.id]
 print(f"Status: {mesh_annotation.status}, mesh location: {mesh_annotation.mesh_location}")
 mesh_viewport.save_snapshot(
@@ -142,7 +120,6 @@ plot_annotation = plot_viewport.annotations.add(
 plot_annotation.property_visibility.result_name = True
 plot_annotation.property_visibility.result_component = True
 
-plot_viewport = wait_for_annotations(plot_viewport, count=1)
 plot_annotation = plot_viewport.annotations[plot_annotation.id]
 print(f"Status: {plot_annotation.status}, result: {plot_annotation.result}")
 print(f"Deformed location: {plot_annotation.deformed_location}")
@@ -172,7 +149,6 @@ print(f"Locked to {x_annotation.result_reference}, sets {x_annotation.set_ids}")
 # Display the X component: the dynamic annotation now shows the X value,
 # and the locked annotation is shown too.
 plot_viewport.settings.component_name = "X"
-plot_viewport = wait_for_annotations(plot_viewport, count=2)
 for annotation in plot_viewport.annotations:
     print(f"{annotation.note!r}: {annotation.status}, {annotation.result}")
 
@@ -180,7 +156,6 @@ for annotation in plot_viewport.annotations:
 # Display the magnitude again: the locked annotation is hidden, with the
 # reason in its status.
 plot_viewport.settings.component_name = "Magnitude"
-plot_viewport = wait_for_annotations(plot_viewport, count=1)
 for annotation in plot_viewport.annotations:
     print(f"{annotation.note!r}: {annotation.status}")
 

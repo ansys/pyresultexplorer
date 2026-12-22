@@ -556,7 +556,6 @@ def test_mesh_viewport_named_selection_visibility(
     assert viewport.settings.visible_named_selection == ns_eppl.id
 
     assert viewport.ready is True
-    time.sleep(0.2)
     snapshot_data = viewport.take_snapshot(settings=snapshot_settings)
     assert snapshot_data == snapshot(name="ND001_EPPL_ELEMENTS")
 
