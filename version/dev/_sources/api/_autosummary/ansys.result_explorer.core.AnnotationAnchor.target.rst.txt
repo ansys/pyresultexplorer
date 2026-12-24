@@ -1,0 +1,6 @@
+target
+======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationAnchor.target

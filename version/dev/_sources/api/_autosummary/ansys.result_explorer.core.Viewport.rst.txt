@@ -1,0 +1,68 @@
+﻿Viewport
+========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: Viewport
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+      
+      Viewport.hide
+      
+      
+      Viewport.refresh
+      
+      
+      Viewport.save_snapshot
+      
+      
+      Viewport.set_size
+      
+      
+      Viewport.set_view
+      
+      
+      Viewport.show
+      
+      
+      Viewport.take_snapshot
+      
+      
+      Viewport.update_settings
+      
+      
+      Viewport.wait_until_ready
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      Viewport.annotations
+      Viewport.display_options
+      Viewport.errors
+      Viewport.hidden
+      Viewport.hot_spots
+      Viewport.id
+      Viewport.metadata
+      Viewport.ready
+      Viewport.settings
+      Viewport.size
+      Viewport.solution_id
+      Viewport.view
+      Viewport.view_id
+   
+   

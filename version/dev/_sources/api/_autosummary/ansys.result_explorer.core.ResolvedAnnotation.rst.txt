@@ -1,0 +1,47 @@
+﻿ResolvedAnnotation
+==================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: ResolvedAnnotation
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      ResolvedAnnotation.anchor
+      ResolvedAnnotation.body_hidden
+      ResolvedAnnotation.card_offset
+      ResolvedAnnotation.card_screen_location
+      ResolvedAnnotation.deformed_location
+      ResolvedAnnotation.group
+      ResolvedAnnotation.id
+      ResolvedAnnotation.is_hot_spot
+      ResolvedAnnotation.mesh_location
+      ResolvedAnnotation.note
+      ResolvedAnnotation.placement
+      ResolvedAnnotation.property_visibility
+      ResolvedAnnotation.result
+      ResolvedAnnotation.result_reference
+      ResolvedAnnotation.scene_location
+      ResolvedAnnotation.set_ids
+      ResolvedAnnotation.source
+      ResolvedAnnotation.status
+      ResolvedAnnotation.visibility
+   
+   

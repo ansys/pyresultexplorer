@@ -1,0 +1,6 @@
+note
+====
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: AnnotationPropertyVisibility.note

@@ -1,0 +1,39 @@
+﻿AnnotationPropertyVisibility
+============================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: AnnotationPropertyVisibility
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+      
+      AnnotationPropertyVisibility.to_dict
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      AnnotationPropertyVisibility.anchor_body_label
+      AnnotationPropertyVisibility.anchor_id
+      AnnotationPropertyVisibility.deformed_location
+      AnnotationPropertyVisibility.mesh_location
+      AnnotationPropertyVisibility.note
+      AnnotationPropertyVisibility.result_component
+      AnnotationPropertyVisibility.result_name
+      AnnotationPropertyVisibility.result_value
+   
+   

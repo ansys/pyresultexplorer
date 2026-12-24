@@ -1,0 +1,6 @@
+is\_hot\_spot
+=============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: Annotation.is_hot_spot

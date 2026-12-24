@@ -1,0 +1,6 @@
+hot\_spots\_max\_number
+=======================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: PlotViewportSettings.hot_spots_max_number

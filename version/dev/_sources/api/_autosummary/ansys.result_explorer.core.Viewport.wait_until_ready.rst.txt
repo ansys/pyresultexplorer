@@ -1,0 +1,6 @@
+wait\_until\_ready
+==================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: Viewport.wait_until_ready

@@ -1,0 +1,6 @@
+scene\_location
+===============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: HotSpot.scene_location

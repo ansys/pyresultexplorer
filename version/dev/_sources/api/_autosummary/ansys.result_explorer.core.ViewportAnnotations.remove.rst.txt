@@ -1,0 +1,6 @@
+remove
+======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: ViewportAnnotations.remove

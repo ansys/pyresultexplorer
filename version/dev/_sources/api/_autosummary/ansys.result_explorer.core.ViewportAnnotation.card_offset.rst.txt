@@ -1,0 +1,6 @@
+card\_offset
+============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: ViewportAnnotation.card_offset

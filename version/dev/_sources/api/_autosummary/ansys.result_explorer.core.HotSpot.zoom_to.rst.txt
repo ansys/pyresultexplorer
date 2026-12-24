@@ -1,0 +1,6 @@
+zoom\_to
+========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: HotSpot.zoom_to

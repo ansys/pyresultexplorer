@@ -1,0 +1,54 @@
+﻿HotSpot
+=======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: HotSpot
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+      
+      HotSpot.highlight
+      
+      
+      HotSpot.reset
+      
+      
+      HotSpot.zoom_to
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      HotSpot.anchor
+      HotSpot.body_hidden
+      HotSpot.card_offset
+      HotSpot.card_screen_location
+      HotSpot.deformed_location
+      HotSpot.id
+      HotSpot.is_edited
+      HotSpot.mesh_location
+      HotSpot.note
+      HotSpot.placement
+      HotSpot.property_visibility
+      HotSpot.result
+      HotSpot.result_reference
+      HotSpot.scene_location
+      HotSpot.set_ids
+      HotSpot.status
+      HotSpot.visibility
+   
+   

@@ -1,0 +1,33 @@
+﻿HotSpotDefinition
+=================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: HotSpotDefinition
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      HotSpotDefinition.kind
+      HotSpotDefinition.num_hotspots
+      HotSpotDefinition.separation_distance
+      HotSpotDefinition.threshold_high
+      HotSpotDefinition.threshold_low
+   
+   

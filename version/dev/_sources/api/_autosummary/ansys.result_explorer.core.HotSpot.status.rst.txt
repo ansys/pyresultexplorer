@@ -1,0 +1,6 @@
+status
+======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: HotSpot.status

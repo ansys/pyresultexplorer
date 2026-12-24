@@ -1,0 +1,6 @@
+threshold\_high
+===============
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: HotSpotDefinition.threshold_high

@@ -1,0 +1,30 @@
+﻿AnnotationTargetKind
+====================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: AnnotationTargetKind
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      AnnotationTargetKind.node
+      AnnotationTargetKind.element
+   
+   

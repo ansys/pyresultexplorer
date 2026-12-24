@@ -1,0 +1,6 @@
+refresh
+=======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: Viewport.refresh

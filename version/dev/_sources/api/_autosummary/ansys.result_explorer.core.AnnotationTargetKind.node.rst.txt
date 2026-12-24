@@ -1,0 +1,6 @@
+node
+====
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationTargetKind.node

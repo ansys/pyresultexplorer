@@ -1,0 +1,6 @@
+resolved\_annotations
+=====================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: PlotViewportMetadata.resolved_annotations

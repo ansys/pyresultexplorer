@@ -1,0 +1,6 @@
+element
+=======
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoattribute:: AnnotationTargetKind.element

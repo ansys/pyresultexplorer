@@ -1,0 +1,6 @@
+deformed\_location
+==================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: AnnotationPropertyVisibility.deformed_location

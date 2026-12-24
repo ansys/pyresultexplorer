@@ -1,0 +1,6 @@
+to\_dict
+========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: AnnotationPropertyVisibility.to_dict

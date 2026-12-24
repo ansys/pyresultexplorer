@@ -1,0 +1,6 @@
+anchor\_body\_label
+===================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: AnnotationPropertyVisibility.anchor_body_label

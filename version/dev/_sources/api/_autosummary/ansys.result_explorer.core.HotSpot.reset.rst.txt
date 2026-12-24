@@ -1,0 +1,6 @@
+reset
+=====
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. automethod:: HotSpot.reset

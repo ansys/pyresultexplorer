@@ -1,0 +1,29 @@
+﻿ThreeDViewportMetadata
+======================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoclass:: ThreeDViewportMetadata
+
+   
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+   
+      
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+      :toctree:
+   
+      ThreeDViewportMetadata.resolved_annotations
+   
+   

@@ -1,0 +1,6 @@
+property\_visibility
+====================
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: ViewportAnnotation.property_visibility

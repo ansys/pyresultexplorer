@@ -1,0 +1,6 @@
+visibility
+==========
+
+.. currentmodule:: ansys.result_explorer.core
+
+.. autoproperty:: HotSpot.visibility
