@@ -82,6 +82,18 @@ def pytest_addoption(parser):
     )
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    # Spread retries across the server's 10-second heartbeat expiry window.
+    retry_connection_limit = pytest.mark.flaky(
+        reruns=4,
+        reruns_delay=3,
+        only_rerun=r"^ResultExplorerError: Local has reached its connection limit\.$",
+    )
+    for item in items:
+        if item.get_closest_marker("flaky") is None:
+            item.add_marker(retry_connection_limit)
+
+
 def pytest_runtest_logreport(report):
     """Track failed snapshot tests for cleaner reporting."""
     if report.failed and hasattr(report, "longrepr"):
