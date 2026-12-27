@@ -353,3 +353,42 @@ def test_open_session_read_only(rx: Client, rst_multiple_connections: str, tmp_p
 
     assert not any(s.name == solution.name for s in rx.list_solutions())
     assert not any(w.name == workspace.name for w in rx.list_workspaces())
+
+
+def test_snapshot_right_after_open_session(
+    rx: Client,
+    rst_cp_transient: str,
+    tmp_path: Path,
+    snapshot_settings: models.SnapshotSettings,
+) -> None:
+    """Take a snapshot of a restored plot viewport while its 3D scene may still be initializing.
+
+    A snapshot requested before the 3D scene of the viewport was initialized used to be dropped
+    by the web UI, so the request never returned. Restoring several views makes the scene
+    initialization slower. The race depends on timing, so the session is opened several times.
+    """
+    solution = rx.create_solution(name="Snapshot After Open Solution", file_path=rst_cp_transient)
+    workspace = rx.create_workspace("Snapshot After Open Workspace", rows=2, cols=2)
+    views = [
+        next(v for v in solution.plot_views if "Displacement" in v.name),
+        solution.logs_view,
+        next(iter(solution.chart_views)),
+        solution.convergence_trackers_view,
+    ]
+    for viewport, view in zip(workspace.viewports, views, strict=True):
+        viewport.set_view(view, wait=True)
+
+    session_path = tmp_path / "snapshot_after_open.rxs"
+    rx.save_session(session_path, workspace_ids=[workspace.id], include_cached_data=True)
+    rx.delete_workspace(workspace)
+    rx.delete_solution(solution)
+
+    for _ in range(3):
+        rx.open_session(session_path, read_only=True)
+        restored_workspace = next(w for w in rx.list_workspaces() if w.name == workspace.name)
+
+        image = restored_workspace.viewports[0].take_snapshot(snapshot_settings)
+
+        assert image.startswith(b"\x89PNG")
+        rx.delete_workspace(restored_workspace)
+        rx.delete_solution(next(s for s in rx.list_solutions() if s.name == solution.name))
